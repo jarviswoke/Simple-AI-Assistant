@@ -1,8 +1,13 @@
+#Standard library imports
+import os
+
+#Third-party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, FUNCTION_NAME_TO_FUNCTION_MAP
-import os
-import json
+
+#Local application imports
+from tools import TOOLS, run_tool   
+from Utilities.utilities import log
 
 load_dotenv()
 
@@ -23,10 +28,14 @@ messages.append(
 )
 
 while True:
-    user_input = input("\nYou: ")
+    user_input = input("\nYou: ").strip()
 
     if user_input.lower() in ["exit", "quit", "bye", "goodbye"]:
         break
+
+    if not user_input:
+        print("Please enter a valid input.")
+        continue
 
     messages.append(
         {
@@ -48,19 +57,12 @@ while True:
         if not msg.tool_calls:
             break
 
+        log(f"Step {step+1} : model requested {len(msg.tool_calls)} tool calls")
+
         messages.append(msg)
 
         for tool_call in msg.tool_calls:
-            func_name = tool_call.function.name
-            func_args = {}
-
-            try:
-                func_args = json.loads(tool_call.function.arguments or "{}")
-                fun = FUNCTION_NAME_TO_FUNCTION_MAP[func_name]
-                result = fun(**func_args)
-            except Exception as e:
-                result = f"Error while running {func_name}: {str(e)}"
-
+            result = run_tool(tool_call)
             messages.append({
                 "role": "tool",
                 "tool_call_id": tool_call.id,
@@ -77,17 +79,9 @@ while True:
         print(f"\nJarvis: {fallback}")
         continue
 
-        #2nd call to LLM API
-        response = client.chat.completions.create(
-            model=os.getenv("MODEL"),
-            messages= messages,
-        )
-
-        msg = response.choices[0].message
-
     messages.append({
         "role": "assistant",
         "content": msg.content,
     })
 
-    print(f"\nJarvis: {msg.content}") 
+    print(f"\nJarvis: {(msg.content or " ").strip()}") 
