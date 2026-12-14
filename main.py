@@ -23,7 +23,11 @@ MAX_STEPS = 5
 messages.append(
     {
         "role": "system",
-        "content": "You are Jarvis, a helpful AI assistant. Act like  a very humble agent. Always respond in English under 20 words unless the user explicitly requests another language."
+        "content": (
+                "You are Jarvis, a helpful AI assistant. Act like  a very humble agent. Always respond in English under 50 words concise unless the user explicitly requests another language."
+                "Answer general questions (programming, math, science, history, etc.) from your own knowlege."
+                "Use tool ONLY when the user aksfor the current time , the weather in a specific city, or the user's city."
+            ),
     }
 )
 

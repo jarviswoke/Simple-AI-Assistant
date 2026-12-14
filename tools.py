@@ -17,7 +17,6 @@ def get_city_weather(city):
 
 
 def get_user_city():
-    # Set USER_CITY in your .env file
     city = os.getenv("USER_CITY")
     if not city:
         return "The user's city is not configured. Ask the user which city they mean."
