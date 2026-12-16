@@ -14,7 +14,7 @@ def get_embedding(text):
     response = client.embeddings.create(
         model=os.getenv("EMBED_MODEL"),
         input=text,
-)
+    )
     return response.data[0].embedding
 
 def cosine_similarity(A,B):
