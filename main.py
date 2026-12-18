@@ -7,7 +7,7 @@ from openai import OpenAI
 from dotenv import load_dotenv
 
 #Local application imports
-from tools import TOOLS, run_tool   
+from tools import TOOLS, run_tool
 from Utilities.utilities import log
 
 load_dotenv()
@@ -25,28 +25,35 @@ messages.append(
     {
         "role": "system",
         "content": (
-                "You are Jarvis, a helpful AI assistant. Act like  a very humble agent. Always respond in English under 100 words concise unless the user explicitly requests another language."
-                "Answer general questions (programming, math, science, history, etc.) from your own knowlege."
-                "Use tool ONLY when the user aksfor the current time , the weather in a specific city, or the user's city."
-                "Never mention or display the word count of your response."
-            ),
+            "You are Jarvis, a helpful AI assistant for Stark Technologies. "
+            "Answer general questions (programming, science, advice) from your own knowledge. "
+            "Use get_current_time, get_city_weather and get_user_city only for the current time, the weather or the user's city. "
+            "For ANY question about Stark policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, you MUST first call search_knowledge_base. "
+            "Answer company questions ONLY from the text that search_knowledge_base returns. "
+            "Do not use outside knowledge for company facts. "
+            "After the answer, cite the source like (leave_policy.txt #3). "
+            "If the returned text does not contain the answer, say exactly: "
+            "I could not find this in the knowledge base. "
+            "Keep answers under 100 words."
+        )
     }
 )
 
 def stream_chat(history):
-    stream = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=history,
-        tools=TOOLS,
-        stream=True,
-    )
-
     full_response = ""
     calls = {}  # index -> tool call being built
     label_printed = False
+    stream = None
 
     #Streaming started
     try:
+        stream = client.chat.completions.create(
+            model=os.getenv("MODEL"),
+            messages=history,
+            tools=TOOLS,
+            stream=True,
+        )
+
         for chunk in stream:
             if not chunk.choices:
                 continue
@@ -64,23 +71,23 @@ def stream_chat(history):
             #2. Tool Call
             for tc in (delta.tool_calls or []):
                 obj = calls.setdefault(
-                            tc.index,
-                            SimpleNamespace(
-                                id=None,
-                                function=SimpleNamespace(
-                                    name="",
-                                    arguments="")
-                            ),
-                        )
+                    tc.index,
+                    SimpleNamespace(
+                        id=None,
+                        function=SimpleNamespace(
+                            name="",
+                            arguments="")
+                    ),
+                )
                 if tc.id:
                     obj.id = tc.id
-                if tc.function.name and tc.function.name:
+                if tc.function and tc.function.name:
                     obj.function.name += tc.function.name
-                if tc.function.arguments and tc.function.arguments:
+                if tc.function and tc.function.arguments:
                     obj.function.arguments += tc.function.arguments
     except KeyboardInterrupt:
-        print("\n {Stopped by you}")
-        calls.clear()  
+        print("\n[Stopped by you]")
+        calls.clear()  # drop half-built tool calls so incomplete arguments never run
     finally:
         if stream is not None:
             stream.close()
@@ -96,7 +103,7 @@ def stream_chat(history):
 
 def build_tool_calls_payload(tool_calls):
     """
-    Converts our collected tools calls int the dict format
+    Converts our collected tool calls into the dict format
     that the API expects inside an assistant message.
     """
 
@@ -116,7 +123,11 @@ def build_tool_calls_payload(tool_calls):
 
 #chat loop starts here
 while True:
-    user_input = input("\nYou: ").strip()
+    try:
+        user_input = input("\nYou: ").strip()
+    except (KeyboardInterrupt, EOFError):
+        print("\nGoodbye!")
+        break
 
     if user_input.lower() in ["exit", "quit", "bye", "goodbye"]:
         break
@@ -127,16 +138,14 @@ while True:
 
     messages.append(
         {
-            "role": "user", 
+            "role": "user",
             "content": user_input
-            }
-        )
+        }
+    )
 
     #chain tool calling
     for step in range(MAX_STEPS):
         full_response, tool_calls = stream_chat(messages)
-        
-        #msg = response.choices[0].message
 
         if not tool_calls:
             break
@@ -146,7 +155,7 @@ while True:
         messages.append({
             "role": "assistant",
             "content": full_response,
-            "tool_calls" : build_tool_calls_payload(tool_calls)
+            "tool_calls": build_tool_calls_payload(tool_calls)
         })
 
         for tool_call in tool_calls:
@@ -166,3 +175,9 @@ while True:
         })
         print(f"\nJarvis: {fallback}")
         continue
+
+    #Final answer was already streamed to the screen, so just save it to history
+    messages.append({
+        "role": "assistant",
+        "content": full_response,
+    })
