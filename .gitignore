@@ -17,8 +17,8 @@ venv/
 env/
 
 # Generated files
-knowledge_base/vector_store.json
-chromadbStorage/
+/knowledge_base/vector_store.json
+/chromadbStorage/
 
 # IDE settings
 .vscode/
