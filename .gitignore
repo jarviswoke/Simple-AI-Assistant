@@ -20,6 +20,9 @@ env/
 /knowledge_base/vector_store.json
 /chromadbStorage/
 
+# saved chat history (private, generated)
+chat_history/
+
 # IDE settings
 .vscode/
 .idea/
