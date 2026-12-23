@@ -21,7 +21,7 @@ env/
 /chromadbStorage/
 
 # saved chat history (private, generated)
-chat_history/
+/chat_history/
 
 # IDE settings
 .vscode/
